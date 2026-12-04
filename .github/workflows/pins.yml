@@ -7,11 +7,15 @@ on:
     - cron: '17 5 * * 1'
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['switchsd/data/components*.json']
   pull_request:
     paths: ['switchsd/data/components*.json']
 permissions:
   contents: read
+concurrency:
+  group: pins-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pins:
