@@ -61,12 +61,12 @@
   }
  },
  "breeze": {
-  "tag": "beta129.02",
-  "published": "2026-11-21",
+  "tag": "beta129.06",
+  "published": "2026-11-23",
   "assets": {
    "Breeze.zip": {
-    "url": "https://github.com/tomvita/Breeze-Beta/releases/download/beta129.02/Breeze.zip",
-    "sha256": "84732005a9fb20a3b6f22a3ad4c7e46f38dc7454648bd6e99782679a43610f6e"
+    "url": "https://github.com/tomvita/Breeze-Beta/releases/download/beta129.06/Breeze.zip",
+    "sha256": "b66f6a1512ad65309f346a2ef0c333d863645769700b6fd3f261fdf7aaf80902"
    }
   }
  },
@@ -355,12 +355,12 @@
   }
  },
  "sys-clk": {
-  "tag": "2.0.1",
-  "published": "2024-10-14",
+  "tag": "2.0.2",
+  "published": "2026-11-29",
   "assets": {
-   "sys-clk-2.0.1-21fix.zip": {
-    "url": "https://github.com/retronx-team/sys-clk/releases/download/2.0.1/sys-clk-2.0.1-21fix.zip",
-    "sha256": "2099d960644afb07564b803d5b06bd37554cb186d5bac8868da96307148a5cd7"
+   "sys-clk-2.0.2.zip": {
+    "url": "https://github.com/retronx-team/sys-clk/releases/download/2.0.2/sys-clk-2.0.2.zip",
+    "sha256": "e22506d205fa0cda4c491c7d059efdba33a97fdcc910c8b50e5f8727a7925572"
    }
   }
  },
@@ -375,12 +375,12 @@
   }
  },
  "sys-con": {
-  "tag": "2.1.0",
-  "published": "2026-11-06",
+  "tag": "2.1.2",
+  "published": "2026-11-26",
   "assets": {
-   "sys-con-2.1.0.zip": {
-    "url": "https://github.com/o0Zz/sys-con/releases/download/2.1.0/sys-con-2.1.0.zip",
-    "sha256": "5619f440c99799cd922ce1ee58abd0e0128b214833dde3be8f740c5d7d60feb9"
+   "sys-con-2.1.2.zip": {
+    "url": "https://github.com/o0Zz/sys-con/releases/download/2.1.2/sys-con-2.1.2.zip",
+    "sha256": "8f12a8a655383fb46a30faaee9770f69455e37dbd6ee6d0c234170e7567e4ca7"
    }
   }
  },
@@ -444,12 +444,12 @@
   }
  },
  "ultrahand": {
-  "tag": "v2.5.4",
-  "published": "2026-11-08",
+  "tag": "v2.6.4",
+  "published": "2026-12-02",
   "assets": {
    "sdout.zip": {
-    "url": "https://github.com/ppkantorski/Ultrahand-Overlay/releases/download/v2.5.4/sdout.zip",
-    "sha256": "1e0ed6d7112f6283578220f3d3378fe27b1cd14910b28256f03fe232b284c944"
+    "url": "https://github.com/ppkantorski/Ultrahand-Overlay/releases/download/v2.6.4/sdout.zip",
+    "sha256": "2f58d8ad3e9440c0c6feb1e029ded92e08435224cbacb3a6fac4a9728c261573"
    }
   }
  }
