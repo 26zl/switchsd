@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import socketserver
 import tempfile
@@ -165,6 +166,26 @@ class RemoteTests(unittest.TestCase):
             bad = self.remote("push", str(source), "/switch/bad.nro")
             self.assertEqual(bad.returncode, 3)
             self.assertIn("reads back different", bad.stderr)
+
+    def test_a_pulled_file_is_private_and_a_cut_transfer_leaves_the_old_copy(self):
+        self.server.files["/backup/PRODINFO.bin"] = bytes(range(256)) * 20
+        self.server.folders.add("/backup")
+        with tempfile.TemporaryDirectory() as tmp:
+            got = Path(tmp, "PRODINFO.bin")
+            self.assertEqual(self.remote("pull", "/backup/PRODINFO.bin", str(got)).returncode, 0)
+            if os.name == "posix":
+                self.assertEqual(got.stat().st_mode & 0o777, 0o600)
+            got.write_bytes(b"good copy")
+            with Botbase("127.0.0.1", int(self.port)) as bot, mock.patch.object(bot.reader, "read", return_value=b""), \
+                    self.assertRaisesRegex(Failure, "closed"):  # the connection ends before the file does
+                bot.pull("/backup/PRODINFO.bin", got, show=False)
+            self.assertEqual(got.read_bytes(), b"good copy")
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["PRODINFO.bin"])
+
+    def test_a_negative_wait_is_a_usage_error(self):
+        result = self.remote("click", "A", "B", "--wait", "-5")
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("click A", self.server.commands)
 
     def test_a_dry_run_asks_the_console_and_changes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
