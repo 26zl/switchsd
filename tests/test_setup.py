@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import hashlib
 import io
 import json
@@ -274,6 +275,23 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(other.is_file())
         self.assertTrue((self.card / "switch/App/App.nro").is_file())  # the folder still holds the app
 
+    def test_a_failed_write_leaves_no_temporary_file_and_says_how_to_go_on(self):
+        real = os.fsync
+        calls = []
+
+        def full_card(fd):
+            calls.append(fd)
+            if len(calls) == 3:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            real(fd)
+
+        with mock.patch.object(install.os, "fsync", full_card), self.assertRaises(Failure) as caught:
+            self.setup_card()
+        self.assertIn("switchsd.py undo", str(caught.exception))
+        self.assertEqual([p for p in self.card.rglob("*") if p.name.endswith(".switchsd-tmp")], [])
+        self.setup_card()  # the same command finishes the job
+        self.assertEqual((self.card / "switch/App/App.nro").read_bytes(), b"app")
+
     def test_dry_run_writes_nothing(self):
         report, _ = self.setup_card(dry_run=True)
         self.assertTrue(report.written)
@@ -382,8 +400,24 @@ class InstallTests(unittest.TestCase):
         for junk in ("emuMMC/._emummc.ini", "JKSV/Game/._save", "Nintendo/._x"):
             (self.card / junk).parent.mkdir(parents=True, exist_ok=True)
             (self.card / junk).write_bytes(b"ad")
-        self.assertEqual(remove_appledouble(self.card), 1)
+        (self.card / "switch").mkdir(exist_ok=True)
+        (self.card / "switch/.DS_Store").write_bytes(b"finder")
+        (self.card / "JKSV/.DS_Store").write_bytes(b"finder")
+        self.assertEqual(remove_appledouble(self.card), 2)
+        self.assertFalse((self.card / "switch/.DS_Store").exists())
+        self.assertTrue((self.card / "JKSV/.DS_Store").exists())
         self.assertTrue((self.card / "JKSV/Game/._save").exists())  # the console's own folders stay as they are
+
+    def test_a_folder_that_holds_only_finder_files_goes_with_its_last_file(self):
+        folder = self.card / "atmosphere/contents/420000000000000F"
+        folder.mkdir(parents=True)
+        (folder / ".DS_Store").write_bytes(b"finder")
+        (folder / "._x").mkdir()  # a folder of that name is not metadata and keeps its parent
+        install.remove_empty_parents(self.card, folder / "exefs.nsp")
+        self.assertTrue(folder.exists())
+        (folder / "._x").rmdir()
+        install.remove_empty_parents(self.card, folder / "exefs.nsp")
+        self.assertFalse(folder.exists())
 
     def test_the_record_removes_nothing_that_this_run_installs(self):
         comps, pins = self.comps()

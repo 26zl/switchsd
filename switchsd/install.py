@@ -210,11 +210,15 @@ def write_file(target: Path, data: bytes) -> None:
     tmp = target.with_name(target.name + ".switchsd-tmp")
     tmp.unlink(missing_ok=True)  # left by an interrupted run, or a link put in its place
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(tmp, flags, 0o666), "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, target)
+    try:
+        with os.fdopen(os.open(tmp, flags, 0o666), "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, target)
+    except BaseException:
+        tmp.unlink(missing_ok=True)  # a full or removed card must not keep a half-written copy
+        raise
 
 
 class Links:
@@ -449,12 +453,17 @@ def apply(root: Path, plan: dict[str, Item], selected: list[Component], pins: di
     check_space(root, writes, journal)
     prune_backups(root, KEEP_BACKUPS - 1, links, journal.stamp)
     journal.save()
-    for item in writes:
-        write_file(root / item.dest, item.load())
-    for target in removals:
-        target.unlink()
-        remove_empty_parents(root, target)
-    write_file(record_path, new_record)
+    try:
+        for item in writes:
+            write_file(root / item.dest, item.load())
+        for target in removals:
+            target.unlink()
+            remove_empty_parents(root, target)
+        write_file(record_path, new_record)
+    except OSError as e:
+        raise Failure(f"writing to the card stopped at {e.filename or root}: {e.strerror or e}. The card may hold a "
+                      "half-done setup: run the same command again to finish it, or `switchsd.py undo` to put "
+                      "the card back as it was.") from e
     return report
 
 
@@ -584,8 +593,7 @@ def remove_empty_parents(root: Path, removed: Path) -> None:
     """Drop the folders a removed file leaves empty, such as a sysmodule's contents folder."""
     folder = removed.parent
     while folder != root and root in folder.parents:
-        leftovers = [p for p in folder.iterdir() if not p.name.startswith("._")]
-        if leftovers:
+        if any(not (p.is_file() and (p.name.startswith("._") or p.name == ".DS_Store")) for p in folder.iterdir()):
             return
         for junk in folder.iterdir():
             junk.unlink()
@@ -594,7 +602,8 @@ def remove_empty_parents(root: Path, removed: Path) -> None:
 
 
 def remove_appledouble(root: Path) -> int:
-    """Delete the ._ files macOS writes on FAT to hold extended attributes such as com.apple.provenance.
+    """Delete the ._ files macOS writes on FAT to hold extended attributes such as com.apple.provenance,
+    and the .DS_Store files Finder leaves in the folders it opened.
 
     Not under the console's own folders: a save may hold a file of such a name.
     """
@@ -603,7 +612,7 @@ def remove_appledouble(root: Path) -> int:
         top = os.path.samefile(dirpath, root)
         dirnames[:] = [d for d in dirnames if d not in JUNK and not (top and PROTECTED.match(d))]
         for name in filenames:
-            if name.startswith("._"):
+            if name.startswith("._") or name == ".DS_Store":
                 os.unlink(os.path.join(dirpath, name))
                 removed += 1
     return removed
