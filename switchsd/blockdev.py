@@ -82,6 +82,8 @@ class BlockDev:
                 written = self._pwrite(view, offset)
             except OSError as e:
                 raise Failure(f"writing {self.path} failed at byte {offset}: {e.strerror}") from None
+            if written <= 0:
+                raise Failure(f"writing {self.path} stopped at byte {offset}: the device took no more data")
             view, offset = view[written:], offset + written
 
     def zero(self, offset: int, length: int) -> None:

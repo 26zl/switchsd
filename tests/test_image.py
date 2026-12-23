@@ -19,8 +19,9 @@ from switchsd.common import Failure, Mismatch
 from switchsd.fat32 import Fat32, check_fits, write_fat32
 from switchsd.imagefile import MAGIC, CompactImage, is_compact, merge, write_image
 from switchsd.mbr import Part, parse_mbr, plan_layout
-from switchsd.migrate import (a_person_can_answer, flatten, forget_old_layout, open_image, tree_from_fat,
-                              tree_from_files, used_regions, verify_fat32)
+from switchsd.disks import Disk, Volume
+from switchsd.migrate import (a_person_can_answer, confirm, flatten, forget_old_layout, holds_emummc, open_image,
+                              tree_from_fat, tree_from_files, used_regions, verify_fat32)
 
 SIZE = 160 * MIB
 FAT = Part(1, 0x0C, 32_768, 196_608)
@@ -170,6 +171,26 @@ class ConfirmTests(unittest.TestCase):
             self.assertFalse(a_person_can_answer())
         with mock.patch.object(sys, "stdin", None):
             self.assertFalse(a_person_can_answer())
+
+    def test_the_prompt_names_what_is_on_the_disk_and_a_wrong_answer_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp, "card.img")
+            build_card(image, SIZE, FAT, EMU, card_tree(rand(4096, 1), EMU_SECTOR), rand(EMU.size * 512, 2))
+            disk = Disk("disk9", str(image), SIZE, "Backup Drive", True, False, False,
+                        [Volume(0, 931 * 10**9, "/Volumes/Backups")])
+            self.assertTrue(holds_emummc(disk))
+            args = type("Args", (), {"yes": False})()
+            err = io.StringIO()
+            with mock.patch("switchsd.migrate.a_person_can_answer", return_value=True), \
+                    mock.patch("builtins.input", return_value="disk8"), mock.patch.object(sys, "stderr", err), \
+                    self.assertRaisesRegex(Failure, "not confirmed"):
+                confirm(args, disk, "This erases everything")
+            for text in ("Backup Drive", "mounted at /Volumes/Backups", "emuMMC partition", "Type disk9"):
+                self.assertIn(text, err.getvalue())
+            blank = Path(tmp, "blank.img")
+            blank.write_bytes(bytes(SIZE))
+            self.assertFalse(holds_emummc(Disk("disk9", str(blank), SIZE, "", True, False, False)))
+            self.assertFalse(holds_emummc(Disk("disk9", str(Path(tmp, "gone")), SIZE, "", True, False, False)))
 
 
 class RestoreTests(unittest.TestCase):
