@@ -206,7 +206,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
     if not args.dry_run:
         removed = remove_appledouble(root)
         if removed:
-            log(f"removed {removed} ._ files macOS created for its own file attributes")
+            log(f"removed {removed} ._ and .DS_Store files macOS created for its own use")
     summarize(report, plan, args.dry_run)
     if not args.dry_run:
         print(f"{root} is set up with {len(comps)} components" + (": `switchsd.py undo` takes this run back"

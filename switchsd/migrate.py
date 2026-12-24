@@ -130,12 +130,25 @@ def a_person_can_answer() -> bool:
     return bool(k32.GetConsoleMode(msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(mode)))
 
 
+def holds_emummc(disk: Disk) -> bool:
+    """Whether the disk's partition table has an emuMMC partition; False where it cannot be read."""
+    try:
+        with BlockDev(disk.raw) as dev:
+            return any(part.type == EMUMMC_TYPE for part in parse_mbr(dev.read(0, SECTOR)))
+    except Failure:
+        return False
+
+
 def confirm(args: argparse.Namespace, disk: Disk, action: str) -> None:
     if args.yes:
         return
     if not a_person_can_answer():
         raise Failure("refusing to continue without confirmation; pass --yes to skip it")
     log(f"{action} on {disk.id} ({disk.name or 'unknown media'}, {gb(disk.size)}).")
+    for volume in disk.volumes:  # a backup disk shows up here by its volume name
+        log(f"  now holds a partition of {gb(volume.size)}" + (f", mounted at {volume.mount}" if volume.mount else ""))
+    if holds_emummc(disk):
+        log("  one of them is an emuMMC partition, which is gone for good: `switchsd.py image` saves it first.")
     print(f"Type {disk.id} to continue: ", end="", file=sys.stderr, flush=True)
     try:
         answer = input().strip()

@@ -293,7 +293,10 @@ The tool itself fetches no games, firmware or keys.
 
 These commands read and write the card raw, below the file system. `switchsd.py disks` lists the
 cards with the exact size in bytes; the commands that erase insist on it with `--expect-bytes`, so
-a wrong disk name cannot erase the wrong disk.
+a wrong disk name cannot erase the wrong disk. Before it erases, it names the disk, its size and
+every partition on it, with where each is mounted, and asks for the disk's name to be typed; a disk
+that holds an emuMMC partition is called out. Read the volume names there: an external backup disk
+also counts as a removable disk.
 
 | System | Run as |
 | --- | --- |
@@ -412,7 +415,7 @@ python3 switchsd.py remote 192.168.1.50 click HOME A
 | Action | What it does |
 | --- | --- |
 | `check` | Runs the same checks as `check` on a mounted card. It lists the card's folders and reads the handful of settings and log files the checks need. `--programs` also copies every app over to read its homebrew ABI, which takes a while. |
-| `ls`, `pull`, `push`, `rm`, `mkdir` | Handle the card's files |
+| `ls`, `pull`, `push`, `rm`, `mkdir` | Handle the card's files; a pulled file is readable by you only, and is only given its name once complete |
 | `screenshot`, `click`, `hold`, `stick`, `touch`, `info` | Drive the console |
 
 `remote check` never reads the console's key and PRODINFO backups, and it skips installed games and

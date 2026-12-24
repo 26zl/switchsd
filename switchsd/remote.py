@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import ipaddress
+import os
 import re
 import shutil
 import socket
@@ -181,19 +182,28 @@ class Botbase:
             raise Failure(f"{path} is announced as {total} bytes, more than there is room for here")
         digest, left = hashlib.sha256(), total
         progress = Progress(f"pulling {path}", max(total, 1)) if show else None
-        with open(target, "wb") as out:
-            while left:
-                try:
-                    block = self.reader.read(min(BLOCK, left))
-                except OSError as e:  # a timeout is one of these
-                    raise Failure(f"the console stopped sending {path} ({e.strerror or e})") from None
-                if not block:
-                    raise Failure(f"the connection closed {left} bytes before the end of {path}")
-                digest.update(block)
-                out.write(block)
-                left -= len(block)
-                if progress:
-                    progress.add(len(block))
+        part = target.with_name(target.name + ".switchsd-part")
+        part.unlink(missing_ok=True)
+        try:
+            # What comes off a card can be PRODINFO or keys: only its owner may read the copy.
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+            with os.fdopen(os.open(part, flags, 0o600), "wb") as out:
+                while left:
+                    try:
+                        block = self.reader.read(min(BLOCK, left))
+                    except OSError as e:  # a timeout is one of these
+                        raise Failure(f"the console stopped sending {path} ({e.strerror or e})") from None
+                    if not block:
+                        raise Failure(f"the connection closed {left} bytes before the end of {path}")
+                    digest.update(block)
+                    out.write(block)
+                    left -= len(block)
+                    if progress:
+                        progress.add(len(block))
+            os.replace(part, target)
+        except BaseException:
+            part.unlink(missing_ok=True)  # a cut transfer must not pass for the file, or replace a good copy
+            raise
         return digest.hexdigest()
 
     def snapshot(self, dest: Path, programs: bool) -> tuple[int, int, list[str]]:
@@ -330,6 +340,8 @@ def cmd_remote(args: argparse.Namespace) -> int:
             out.write_bytes(bot.screenshot())
             print(f"saved {out} ({out.stat().st_size} bytes)")
         elif args.action == "click":
+            if args.wait < 0:
+                raise Usage("--wait is a number of milliseconds, not below 0")
             for key in args.buttons:
                 button(key)
             for i, key in enumerate(args.buttons):
